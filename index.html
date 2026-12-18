@@ -588,7 +588,22 @@ Jundishapur Institute for Health Research, Innovation and Technology
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-pick],[data-setlang],[data-totop],[data-close]');
     if (!t) return;
-    if (t.hasAttribute('data-pick')) { var n = +t.getAttribute('data-pick'); state.open = state.open === n ? 0 : n; }
+    if (t.hasAttribute('data-pick')) {
+      var n = +t.getAttribute('data-pick'); state.open = state.open === n ? 0 : n; render();
+      if (state.open) {
+        var root = document.querySelector(state.lang === 'fa' ? '[data-if="isFa"]' : '[data-if="isEn"]');
+        var wraps = root ? root.querySelectorAll('[data-if="open' + n + '"]') : [];
+        for (var i = 0; i < wraps.length; i++) {
+          var panel = wraps[i].firstElementChild;
+          if (panel && panel.classList.contains('rise')) {
+            var top = panel.getBoundingClientRect().top + window.scrollY - 120;
+            window.scrollTo({ top: top, behavior: 'smooth' });
+            break;
+          }
+        }
+      }
+      return;
+    }
     else if (t.hasAttribute('data-setlang')) { state.lang = t.getAttribute('data-setlang'); try { localStorage.setItem('taher-lang', state.lang); } catch (err) {} }
     else if (t.hasAttribute('data-totop')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     else if (t.hasAttribute('data-close')) { state.open = 0; }
@@ -603,20 +618,22 @@ Jundishapur Institute for Health Research, Innovation and Technology
       var f = new FormData(form);
       if (f.get('_honey')) return;
       var btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
-      var payload = {
+      var body = new URLSearchParams({
         name: f.get('name') || '', contact: f.get('contact') || '', message: f.get('message') || '',
-        language: state.lang === 'fa' ? 'Farsi' : 'English',
-        _subject: 'Taher Health website enquiry: ' + (f.get('name') || ''),
-        _template: 'table'
-      };
-      fetch('https://formsubmit.co/ajax/info@taher-health.com', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload)
-      }).then(function (r) { return r.json(); }).then(function (res) {
-        if (res && (res.success === true || res.success === 'true')) { state.sent = true; form.reset(); render(); }
-        else throw new Error('fail');
-      }).catch(function () {
+        language: state.lang === 'fa' ? 'Farsi' : 'English'
+      });
+      function done() { state.sent = true; form.reset(); render(); }
+      function failed() {
         alert(state.lang === 'fa' ? 'ارسال پیام انجام نشد. لطفاً به info@taher-health.com ایمیل بزنید.' : 'Sorry, your message could not be sent. Please email info@taher-health.com.');
-      }).then(function () { if (btn) btn.disabled = false; });
+      }
+      fetch('https://script.google.com/macros/s/AKfycbwLI7kNKXGOpLcGHuiqTqzvjvqS78KBB58IWSA-aUzuzFy6wVLn-IyFfWtO5uepPJWJ/exec', { method: 'POST', body: body })
+        .then(function (r) { return r.json(); })
+        .then(function (res) { if (res && res.result === 'success') done(); else failed(); })
+        .catch(function (err) {
+          // The request reaches Google even when the browser cannot read the reply.
+          if (err && err.name === 'TypeError') done(); else failed();
+        })
+        .then(function () { if (btn) btn.disabled = false; });
     });
   });
   render();
